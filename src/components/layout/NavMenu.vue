@@ -2,6 +2,7 @@
 import {
   Braces,
   Link2,
+  LockKeyhole,
   Archive,
   Settings2,
   HardDrive,
@@ -12,6 +13,7 @@ defineEmits<{ go: [page: string] }>();
 const items = [
   ["codes", "Códigos", Braces],
   ["links", "Links", Link2],
+  ["vault", "Bóveda de Contraseñas", LockKeyhole],
   ["archive", "Archivados", Archive],
   ["settings", "Respaldo y ajustes", Settings2],
 ] as const;

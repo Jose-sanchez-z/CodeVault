@@ -1,9 +1,16 @@
 import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
-import type { Library } from "../data/library";
-export async function exportLibrary(db: Library) {
-  const data = JSON.stringify(db, null, 2);
+import { snapshot } from "../data/storage";
+export async function exportLibrary() {
+  const { data: db, privateData } = await snapshot();
+  const data = JSON.stringify(
+    privateData
+      ? { format: "CodeVault", version: 2, library: db, vault: privateData }
+      : db,
+    null,
+    2,
+  );
   const path =
     "CodeVault-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
   if (Capacitor.isNativePlatform()) {

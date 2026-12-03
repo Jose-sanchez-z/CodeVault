@@ -12,6 +12,7 @@ import { useRouter, useRoute } from "vue-router";
 import { App as NativeApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import {
+  LockKeyhole,
   Archive,
   ArrowLeft,
   Braces,
@@ -42,7 +43,9 @@ import LinkFields from "./features/links/LinkFields.vue";
 import LinkCard from "./features/links/LinkCard.vue";
 import ArchiveView from "./features/archive/ArchiveView.vue";
 import SettingsView from "./features/settings/SettingsView.vue";
-import { library, initialize, change } from "./data/storage";
+import VaultSpace from "./features/vault/VaultSpace.vue";
+import { lock, generation } from "./features/vault/session";
+import { vault, library, initialize, change } from "./data/storage";
 import {
   collection,
   newGuide,
@@ -64,12 +67,14 @@ const world = computed(() => (isLinks.value ? "Links" : "Códigos"));
 const labels: Record<string, string> = {
   codes: "Códigos",
   links: "Links",
+  vault: "Bóveda de Contraseñas",
   archive: "Archivados",
   settings: "Respaldo y ajustes",
 };
 const navIcons = {
   codes: Braces,
   links: Link2,
+  vault: LockKeyhole,
   archive: Archive,
   settings: Settings2,
 };
@@ -169,7 +174,29 @@ function key(e: KeyboardEvent) {
     search.value.focus();
   }
 }
+function onHidden() {
+  if (document.hidden) lock();
+}
+watch(() => route.fullPath, lock, { flush: "sync" });
+function invalidate() {
+  lock();
+  editor.value = undefined;
+  confirm.value = undefined;
+}
+document.addEventListener("visibilitychange", onHidden);
+window.addEventListener("pagehide", lock);
+window.addEventListener("vault-invalidated", invalidate);
+onUnmounted(() => {
+  document.removeEventListener("visibilitychange", onHidden);
+  window.removeEventListener("pagehide", lock);
+  window.removeEventListener("vault-invalidated", invalidate);
+  lock();
+});
 onMounted(async () => {
+  if (Capacitor.isNativePlatform())
+    await NativeApp.addListener("appStateChange", ({ isActive }) => {
+      if (!isActive) lock();
+    });
   try {
     await initialize();
     ready.value = true;
@@ -327,17 +354,6 @@ function removeLink(item: LinkItem) {
     l.updatedAt = now();
   });
 }
-function replace(data: Library) {
-  ask(
-    "Importar respaldo",
-    `Se reemplazará la biblioteca por ${data.sections.length} secciones y ${data.lists.length} listas del respaldo.`,
-    "Importar",
-    (db) => {
-      db.sections = data.sections;
-      db.lists = data.lists;
-    },
-  );
-}
 const editorTitle = computed(() =>
   editor.value?.type === "collection"
     ? (existing.value ? "Editar " : "Nueva ") +
@@ -370,6 +386,19 @@ const editorTitle = computed(() =>
       <main>
         <div v-if="fatal" role="alert">{{ fatal }}</div>
         <div v-else-if="!ready">Abriendo biblioteca…</div>
+        <VaultSpace
+          v-else-if="
+            page === 'vault' ||
+            (isLinks &&
+              list &&
+              (vault?.protectedLists.includes(list.id) ||
+                route.query.proteger === '1'))
+          "
+          :key="route.fullPath + generation"
+          :list="isLinks ? list : undefined"
+          @exit="home"
+          @notice="notice"
+        />
         <template v-else-if="page === 'codes' || isLinks">
           <template v-if="!current"
             ><div class="hero">
@@ -426,6 +455,14 @@ const editorTitle = computed(() =>
                   v-for="item in collections"
                   :key="item.id"
                   :item="item"
+                  :secured="isLinks && vault?.protectedLists.includes(item.id)"
+                  @protect="
+                    router.push({
+                      name: 'links',
+                      params: { collection: item.id },
+                      query: { proteger: '1' },
+                    })
+                  "
                   @open="open(item.id)"
                   @edit="editGroup(item)"
                   @archive="archive(isLinks ? 'lists' : 'sections', item.id)"
@@ -531,22 +568,7 @@ const editorTitle = computed(() =>
         ><ArchiveView
           v-else-if="page === 'archive'"
           @restore="(k, id) => archive(k, id, true)"
-        /><SettingsView
-          v-else
-          @replace="replace"
-          @notice="notice"
-          @clear="
-            ask(
-              'Limpiar biblioteca',
-              'Se eliminarán todos los datos, incluidos los archivados.',
-              'Limpiar datos',
-              (db) => {
-                db.sections = [];
-                db.lists = [];
-              },
-            )
-          "
-        />
+        /><SettingsView v-else @notice="notice" />
       </main>
     </div>
   </div>

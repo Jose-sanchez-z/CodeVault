@@ -43,7 +43,7 @@ const guide = z.object({
   updatedAt: stamp,
   blocks: z.array(block).min(1),
 });
-const link = z.object({
+export const link = z.object({
   id,
   title: name,
   note: z.string(),

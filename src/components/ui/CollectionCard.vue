@@ -8,11 +8,12 @@ import {
   Trash2,
   FileCode2,
   Link2,
+  LockKeyhole,
 } from "lucide-vue-next";
 import type { Section, List } from "../../data/library";
 import { symbols } from "../../services/ui";
-defineProps<{ item: Section | List }>();
-defineEmits<{ open: []; edit: []; archive: []; remove: [] }>();
+defineProps<{ item: Section | List; secured?: boolean }>();
+defineEmits<{ open: []; edit: []; archive: []; remove: []; protect: [] }>();
 const menu = ref<HTMLDetailsElement>();
 function close() {
   if (menu.value) menu.value.open = false;
@@ -24,16 +25,18 @@ function close() {
       <span class="tile"><component :is="symbols[item.icon]" :size="25" /></span
       ><strong>{{ item.name }}</strong
       ><span class="cardcount"
-        ><FileCode2 v-if="'guides' in item" :size="14" /><Link2
-          v-else
+        ><LockKeyhole v-if="secured" :size="14" /><FileCode2
+          v-else-if="'guides' in item"
           :size="14"
-        />{{
-          "guides" in item
-            ? item.guides.length +
-              " " +
-              (item.guides.length === 1 ? "guía" : "guías")
-            : item.links.length +
-              (item.links.length === 1 ? " enlace" : " enlaces")
+        /><Link2 v-else :size="14" />{{
+          secured
+            ? "Protegida"
+            : "guides" in item
+              ? item.guides.length +
+                " " +
+                (item.guides.length === 1 ? "guía" : "guías")
+              : item.links.length +
+                (item.links.length === 1 ? " enlace" : " enlaces")
         }}</span
       ><ArrowUpRight class="arr" :size="18" />
     </button>
@@ -49,7 +52,11 @@ function close() {
       <div class="menu" @click="close">
         <button @click="$emit('edit')"><Pencil />Editar</button
         ><button @click="$emit('archive')"><Archive />Archivar</button
-        ><button v-if="'links' in item" @click="$emit('remove')">
+        ><button v-if="'links' in item" @click="$emit('protect')">
+          <LockKeyhole />{{
+            secured ? "Abrir lista protegida" : "Proteger con clave maestra"
+          }}</button
+        ><button v-if="'links' in item && !secured" @click="$emit('remove')">
           <Trash2 />Eliminar
         </button>
       </div>
