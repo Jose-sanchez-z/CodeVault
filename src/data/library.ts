@@ -4,11 +4,27 @@ export const languages = [
   "sql",
   "java",
   "javascript",
+  "typescript",
   "python",
   "json",
   "xml",
+  "html",
+  "css",
+  "yaml",
+  "dockerfile",
+  "c",
+  "cpp",
+  "csharp",
+  "php",
+  "go",
+  "rust",
+  "kotlin",
+  "powershell",
+  "markdown",
+  "diff",
   "texto",
 ] as const;
+export const blockKinds = ["code", "terminal"] as const;
 export const colors = ["menta", "azul", "violeta", "ámbar", "rosa"] as const;
 export const icons = [
   "git",
@@ -30,18 +46,33 @@ const base = z.object({
   updatedAt: stamp,
   archivedAt: stamp.nullable(),
 });
-const block = z.object({
+export const block = z.object({
   id,
   language: z.enum(languages),
   description: z.string(),
   code: z.string().refine((s) => !!s.trim()),
+  kind: z.enum(blockKinds).default("code"),
+  filename: z.string().default(""),
 });
+export const guideHistoryEntry = z.object({
+  at: stamp,
+  title: z.string(),
+  description: z.string(),
+  blocks: z.array(block).min(1),
+});
+const tagsSchema = z
+  .array(z.string().trim().min(1))
+  .default([])
+  .transform((arr) => Array.from(new Set(arr)));
 const guide = z.object({
   id,
   title: name,
   description: z.string(),
   updatedAt: stamp,
   blocks: z.array(block).min(1),
+  tags: tagsSchema,
+  favorite: z.boolean().default(false),
+  history: z.array(guideHistoryEntry).max(10).default([]),
 });
 export const link = z.object({
   id,
@@ -52,12 +83,16 @@ export const link = z.object({
     .url()
     .regex(/^https?:\/\//i),
   showFavicon: z.boolean(),
+  tags: tagsSchema,
+  favorite: z.boolean().default(false),
 });
 const section = base.extend({ guides: z.array(guide) });
 const list = base.extend({ links: z.array(link) });
 export const schema = z
   .object({
-    version: z.literal(1),
+    version: z
+      .union([z.literal(1), z.literal(2)])
+      .transform(() => 2 as const),
     revision: z.number().int().nonnegative(),
     sections: z.array(section),
     lists: z.array(list),
@@ -72,17 +107,20 @@ export const schema = z
     ];
     return ids.length === new Set(ids).size;
   }, "Identificadores duplicados");
-export type Library = z.infer<typeof schema>;
-export type Collection = z.infer<typeof base>;
-export type Section = z.infer<typeof section>;
-export type List = z.infer<typeof list>;
-export type Guide = z.infer<typeof guide>;
-export type Block = z.infer<typeof block>;
-export type LinkItem = z.infer<typeof link>;
+export type Library = z.output<typeof schema>;
+export type Collection = z.output<typeof base>;
+export type Section = z.output<typeof section>;
+export type List = z.output<typeof list>;
+export type Guide = z.output<typeof guide>;
+export type GuideHistoryEntry = z.output<typeof guideHistoryEntry>;
+export type Block = z.output<typeof block>;
+export type BlockKind = (typeof blockKinds)[number];
+export type LinkItem = z.output<typeof link>;
+export type Language = (typeof languages)[number];
 export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
 export const empty = (): Library => ({
-  version: 1,
+  version: 2,
   revision: 0,
   sections: [],
   lists: [],
@@ -101,6 +139,8 @@ export const newBlock = (): Block => ({
   language: "bash",
   description: "",
   code: "",
+  kind: "code",
+  filename: "",
 });
 export const newGuide = (): Guide => ({
   id: uid(),
@@ -108,6 +148,9 @@ export const newGuide = (): Guide => ({
   description: "",
   updatedAt: now(),
   blocks: [newBlock()],
+  tags: [],
+  favorite: false,
+  history: [],
 });
 export function seed(): Library {
   const db = empty();
@@ -161,7 +204,8 @@ export function matches(guide: Guide, query: string) {
   const text = [
     guide.title,
     guide.description,
-    ...guide.blocks.flatMap((b) => [b.description, b.code]),
+    ...guide.tags,
+    ...guide.blocks.flatMap((b) => [b.description, b.code, b.filename]),
   ].join(" ");
   return text.toLocaleLowerCase().includes(query.toLocaleLowerCase());
 }

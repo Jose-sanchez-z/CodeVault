@@ -17,7 +17,9 @@ export function dataKey(raw) {
     "decrypt",
   ]);
 }
-export async function masterKey(password, salt) {
+export async function masterKey(password, salt, iterations = 600000) {
+  if (!Number.isInteger(iterations) || iterations < 10000)
+    throw new Error("Número de iteraciones KDF inválido.");
   const input = utf8.encode(password);
   try {
     const material = await subtle().importKey("raw", input, "PBKDF2", false, [
@@ -27,7 +29,7 @@ export async function masterKey(password, salt) {
       {
         name: "PBKDF2",
         hash: "SHA-256",
-        iterations: 100000,
+        iterations,
         salt: bytes(salt),
       },
       material,

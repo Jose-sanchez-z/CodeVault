@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedState) {
         registerPlugin(VaultBiometrics.class);
         registerPlugin(VaultClipboard.class);
+        registerPlugin(VaultScreen.class);
         super.onCreate(savedState);
     }
 }

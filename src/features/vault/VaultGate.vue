@@ -3,6 +3,7 @@ import { ref, onMounted } from "vue";
 import { ShieldCheck, Fingerprint, KeyRound } from "lucide-vue-next";
 import { vault } from "../../data/storage";
 import { authenticate, bioStatus } from "./session";
+import PasswordMeter from "../../components/ui/PasswordMeter.vue";
 const password = ref(""),
   repeat = ref(""),
   error = ref(""),
@@ -58,7 +59,7 @@ async function unlock(mode: "master" | "biometric") {
           :minlength="vault ? 1 : 12"
           required
           autofocus /></label
-      ><label v-if="!vault"
+      ><PasswordMeter v-if="!vault" :password="password" show-hints /><label v-if="!vault"
         >Confirmar contraseña<input
           v-model="repeat"
           type="password"

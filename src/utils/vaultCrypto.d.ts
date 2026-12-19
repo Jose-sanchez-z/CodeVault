@@ -6,7 +6,11 @@ export function base64(bytes: Uint8Array): string;
 export function bytes(value: string): Uint8Array;
 export function random(size: number): Uint8Array;
 export function dataKey(raw: Uint8Array): Promise<CryptoKey>;
-export function masterKey(password: string, salt: string): Promise<CryptoKey>;
+export function masterKey(
+  password: string,
+  salt: string,
+  iterations?: number,
+): Promise<CryptoKey>;
 export function seal(
   key: CryptoKey,
   plain: Uint8Array,

@@ -7,6 +7,18 @@ const encoded = z
   .regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/);
 const box = z.object({ iv: encoded.length(16), ciphertext: encoded.min(24) });
 const id = z.string().min(1);
+const stamp = z.string().datetime();
+export const DEFAULT_KDF_ITERATIONS = 600000;
+export const kdfString = (iterations = DEFAULT_KDF_ITERATIONS) =>
+  `PBKDF2-SHA256-${iterations}`;
+export const kdfSchema = z
+  .string()
+  .regex(/^PBKDF2-SHA256-([1-9]\d{4,7})$/, "Formato KDF inválido.");
+export function parseKdfIterations(kdf: string): number {
+  const m = /^PBKDF2-SHA256-(\d+)$/.exec(kdf);
+  if (!m) throw Error("Formato KDF inválido.");
+  return Number(m[1]);
+}
 const record = z.object({
   id,
   type: z.enum(["section", "account", "link"]),
@@ -14,20 +26,30 @@ const record = z.object({
   box,
 });
 export const vaultSchema = z.object({
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
   id: z.string().uuid(),
-  kdf: z.literal("PBKDF2-SHA256-100000"),
+  kdf: kdfSchema,
   salt: encoded.length(24).refine((v) => bytes(v).length === 16),
   wrapped: box,
   protectedLists: z.array(id),
   records: z.array(record),
   manifest: box,
+  changedAt: stamp.optional(),
 });
-export type Vault = z.infer<typeof vaultSchema>;
-export type Entry = z.infer<typeof record>;
+export type Vault = z.output<typeof vaultSchema>;
+export type Entry = z.output<typeof record>;
 export const groupSchema = z.object({
   name: z.string().trim().min(1),
   icon: z.enum(icons),
+});
+export const accountHistoryEntry = z.object({
+  password: z.string(),
+  changedAt: stamp,
+});
+export const accountFieldSchema = z.object({
+  label: z.string().trim().min(1),
+  value: z.string(),
+  secret: z.boolean().default(false),
 });
 export const accountSchema = z.object({
   title: z.string().trim().min(1),
@@ -41,9 +63,16 @@ export const accountSchema = z.object({
       .regex(/^https?:\/\//i),
   ]),
   notes: z.string(),
+  totp: z.string().default(""),
+  favorite: z.boolean().default(false),
+  history: z.array(accountHistoryEntry).max(5).default([]),
+  fields: z.array(accountFieldSchema).default([]),
+  changedAt: stamp.optional(),
 });
-export type Account = z.infer<typeof accountSchema>;
-export type Group = z.infer<typeof groupSchema>;
+export type Account = z.output<typeof accountSchema>;
+export type AccountField = z.output<typeof accountFieldSchema>;
+export type AccountHistoryEntry = z.output<typeof accountHistoryEntry>;
+export type Group = z.output<typeof groupSchema>;
 export function checkReferences(v: Vault, db: Library) {
   const seen = new Set<string>([
     ...db.sections.flatMap((s) => [

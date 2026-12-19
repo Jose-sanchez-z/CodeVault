@@ -7,12 +7,14 @@ import {
   Settings2,
   HardDrive,
   Layers3,
+  Brain,
 } from "lucide-vue-next";
 defineProps<{ active: string }>();
 defineEmits<{ go: [page: string] }>();
 const items = [
   ["codes", "Códigos", Braces],
   ["links", "Links", Link2],
+  ["study", "Estudio", Brain],
   ["vault", "Bóveda de Contraseñas", LockKeyhole],
   ["archive", "Archivados", Archive],
   ["settings", "Respaldo y ajustes", Settings2],

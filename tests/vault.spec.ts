@@ -117,7 +117,10 @@ test("Cifrado por entrada, bloqueo, contraseña errónea y restauración autenti
   const backup = JSON.parse(
     await readFile((await (await wait).path())!, "utf8"),
   );
-  expect(backup.vault.version).toBe(1);
+  expect(backup.format).toBe("CodeVault");
+  expect(backup.version).toBe(3);
+  expect(backup.vault.version).toBe(2);
+  expect(backup.vault.kdf).toBe("PBKDF2-SHA256-600000");
   expect(JSON.stringify(backup)).not.toContain(secret);
   const tampered = structuredClone(backup);
   tampered.vault.records.pop();

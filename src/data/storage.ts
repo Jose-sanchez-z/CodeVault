@@ -32,6 +32,12 @@ export const snapshot = () => locked(read);
 export async function initialize() {
   await locked(async () => {
     const s = await read();
+    // Persist schema migrations (v1 -> v2) so future reads don't depend on
+    // re-running defaults on every load.
+    const raw = await store.getItem<{ version?: number }>("v1");
+    if (raw && raw.version !== s.data.version) {
+      await store.setItem("v1", s.data);
+    }
     library.value = s.data;
     vault.value = s.privateData;
   });

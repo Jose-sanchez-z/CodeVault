@@ -42,7 +42,7 @@ test("Una guía multibloque se conserva sin conexión y al archivar", async ({
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Mi guía" })).toBeVisible();
-  await expect(page.getByLabel("rama")).toHaveValue("");
+  await expect(page.getByLabel("rama")).toHaveValue("feature/login");
   await page.getByRole("button", { name: "Shell", exact: true }).click();
   await page.locator(".back").click();
   await page.getByLabel("Buscar en códigos").fill("pwd");
@@ -86,7 +86,11 @@ test("Links, favicon individual, exportación y recuperación en móvil", async 
   await page.getByRole("button", { name: "Exportar JSON" }).click();
   const file = await (await download).path();
   const backup = await readFile(file!);
-  expect(JSON.parse(backup.toString()).lists[0].archivedAt).toBeTruthy();
+  const parsedBackup = JSON.parse(backup.toString());
+  expect(parsedBackup.format).toBe("CodeVault");
+  expect(parsedBackup.version).toBe(3);
+  expect(parsedBackup.library.version).toBe(2);
+  expect(parsedBackup.library.lists[0].archivedAt).toBeTruthy();
   await page.getByRole("button", { name: "Limpiar datos" }).click();
   await page
     .getByRole("dialog")
