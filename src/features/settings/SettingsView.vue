@@ -117,10 +117,13 @@ function ask(operation: Action) {
 }
 
 async function read() {
+  const input = file.value?.files?.[0];
+  if (!input) return;
+  // Let any in-flight import/operation settle first so its success notice
+  // cannot overwrite the result of this file selection.
+  while (busy.value) await new Promise((resolve) => setTimeout(resolve, 20));
   const guard = checkpoint();
   try {
-    const input = file.value?.files?.[0];
-    if (!input) return;
     const json = JSON.parse(await input.text());
     guard();
     if (json.format === "CodeVault" && json.encrypted === true) {
